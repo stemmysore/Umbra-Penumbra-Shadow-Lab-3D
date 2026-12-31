@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Umbra &amp; Penumbra Shadow Lab | ಅಂಬ್ರಾ ಮತ್ತು ಪೆನಂಬ್ರಾ</title>
+
+  <!-- Tailwind CSS for responsive frosted glassmorphic HUD -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts supporting English & Kannada Unicode -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js ES Module Importmap (jsDelivr CDN) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --glass-dark: rgba(15, 23, 42, 0.80);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.36);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', 'Noto Sans Kannada', sans-serif;
+      background: #070b14;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #label-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .glass {
+      background: var(--glass-dark);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    /* Floating 3D CSS2D Callout Labels */
+    .label-3d {
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.25s ease;
+    }
+    .label-3d.source {
+      background: rgba(180, 83, 9, 0.92);
+      border-color: rgba(253, 224, 71, 0.65);
+      color: #fef9c3;
+    }
+    .label-3d.disc {
+      background: rgba(51, 65, 85, 0.92);
+      border-color: rgba(203, 213, 225, 0.45);
+    }
+    .label-3d.umbra {
+      background: rgba(15, 23, 42, 0.95);
+      border-color: rgba(248, 113, 113, 0.7);
+      color: #fecaca;
+      font-size: 10px;
+    }
+    .label-3d.penumbra {
+      background: rgba(14, 116, 144, 0.92);
+      border-color: rgba(103, 232, 249, 0.65);
+      color: #cffafe;
+      font-size: 10px;
+    }
+    .label-3d.screen {
+      background: rgba(6, 78, 59, 0.92);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #d1fae5;
+    }
+    .labels-hidden .label-3d {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .btn-active {
+      background: #0284c7 !important;
+      color: #ffffff !important;
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 14px rgba(14, 165, 233, 0.45);
+    }
+    .btn-broad-active {
+      background: #d97706 !important;
+      color: #ffffff !important;
+      border-color: #fde047 !important;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+    }
+
+    .step-pill-active {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.45);
+    }
+    .step-pill-done {
+      background: #059669;
+      color: #ffffff;
+    }
+
+    @keyframes handBob {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-3px) scale(1.08); }
+    }
+    .hand-anim { animation: handBob 1.3s infinite ease-in-out; display: inline-block; }
+
+    /* Custom Range Slider */
+    input[type="range"].dist-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.22);
+      outline: none;
+    }
+    input[type="range"].dist-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+    input[type="range"].dist-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas & CSS2D Labels -->
+  <div id="canvas-container"></div>
+  <div id="label-container"></div>
+
+  <!-- TOP HUD BAR -->
+  <header class="fixed top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Title Card -->
+    <div class="glass pointer-events-auto rounded-2xl px-3 py-2 flex items-center gap-2.5 max-w-full">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 via-sky-500 to-slate-900 flex items-center justify-center text-white shrink-0 shadow-sm border border-white/20">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" fill="currentColor" opacity="0.9"/>
+          <circle cx="12" cy="12" r="8" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 id="ui-title" class="text-sm sm:text-base font-bold leading-tight text-white truncate">
+          Umbra &amp; Penumbra Shadow Lab
+        </h1>
+        <p id="ui-subtitle" class="text-[10px] sm:text-xs text-slate-300 truncate">
+          Grade 7 Science • Shadow Sharpness &amp; Geometry
+        </p>
+      </div>
+    </div>
+
+    <!-- Right Quick Actions -->
+    <div class="pointer-events-auto flex items-center gap-1.5 flex-wrap justify-end">
+      <!-- Camera Presets -->
+      <div class="hidden md:flex items-center glass rounded-2xl p-1 gap-0.5">
+        <button data-cam="bench" class="cam-btn btn-active px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 transition cursor-pointer">3D Bench</button>
+        <button data-cam="front" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 transition cursor-pointer">Screen Front</button>
+        <button data-cam="side" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 transition cursor-pointer">Side Optical</button>
+      </div>
+
+      <!-- Bilingual Toggle -->
+      <button id="btn-lang" type="button" class="glass hover:bg-slate-800/90 active:scale-95 transition rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-white cursor-pointer">
+        ಕನ್ನಡ
+      </button>
+
+      <!-- Labels ON/OFF -->
+      <button id="btn-labels" type="button" class="glass hover:bg-slate-800/90 active:scale-95 transition rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-white cursor-pointer btn-active">
+        <span id="ui-lbl-btn">Labels: ON</span>
+      </button>
+
+      <!-- MORE INFO -->
+      <button id="btn-info" type="button" class="glass hover:bg-slate-800/90 active:scale-95 transition rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-amber-300 border-amber-400/30 cursor-pointer">
+        <span id="ui-info-btn">MORE INFO</span>
+      </button>
+
+      <!-- Reset Button -->
+      <button id="btn-reset" type="button" class="glass hover:bg-rose-700/80 active:scale-95 transition rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-rose-200 border-rose-400/30 cursor-pointer">
+        <span id="ui-reset-btn">Reset</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MOBILE CAMERA PRESETS -->
+  <div class="md:hidden fixed right-2 top-16 z-20 flex items-center glass rounded-xl p-0.5 gap-0.5">
+    <button data-cam="bench" class="cam-btn btn-active px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-200 cursor-pointer">3D</button>
+    <button data-cam="front" class="cam-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-200 cursor-pointer">Screen</button>
+    <button data-cam="side" class="cam-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-200 cursor-pointer">Side</button>
+  </div>
+
+  <!-- LIVE DATA READOUT CARD (Top Right in Step 4) -->
+  <section id="data-panel" class="hidden fixed right-2 top-24 sm:top-20 z-20 glass rounded-2xl p-3 w-56 sm:w-64 transition-all">
+    <div class="flex items-center justify-between mb-2">
+      <h2 id="ui-data-title" class="text-xs font-bold text-white">Live Shadow Data</h2>
+      <span id="ui-src-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-950/90 text-sky-300 border border-sky-500/40">Point LED</span>
+    </div>
+    <table class="w-full text-[11px] sm:text-xs text-left border-collapse">
+      <tbody class="divide-y divide-white/10">
+        <tr>
+          <td id="dt-lbl-dist" class="py-1.5 text-slate-300">Object Distance (d)</td>
+          <td id="dt-val-dist" class="py-1.5 text-right font-mono font-bold text-sky-300">15 cm</td>
+        </tr>
+        <tr>
+          <td id="dt-lbl-umbra" class="py-1.5 text-slate-300">Umbra Diameter</td>
+          <td id="dt-val-umbra" class="py-1.5 text-right font-mono font-bold text-rose-300">8.0 cm</td>
+        </tr>
+        <tr>
+          <td id="dt-lbl-penumbra" class="py-1.5 text-slate-300">Penumbra Diameter</td>
+          <td id="dt-val-penumbra" class="py-1.5 text-right font-mono font-bold text-cyan-300">0.0 cm</td>
+        </tr>
+      </tbody>
+    </table>
+    <p id="ui-click-hint" class="mt-2 text-[10px] text-slate-300 text-center bg-white/5 rounded-lg px-2 py-1">
+      Click the screen shadow to inspect exact values!
+    </p>
+  </section>
+
+  <!-- FLOATING RAYCASTER MEASUREMENT POPUP (on screen shadow click) -->
+  <div id="measure-card" class="hidden fixed left-2 top-20 z-20 glass rounded-2xl p-3.5 w-60 sm:w-64 transition-all">
+    <div class="flex items-center justify-between mb-1.5">
+      <div class="flex items-center gap-2">
+        <span class="w-3 h-3 rounded-full bg-amber-300 shadow-[0_0_8px_#fde047]"></span>
+        <h3 id="mc-title" class="text-sm font-bold text-white">Shadow Measurement</h3>
+      </div>
+      <button id="mc-close" type="button" class="text-slate-400 hover:text-white text-xs font-bold px-1.5 py-0.5 rounded cursor-pointer">✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5 text-xs mb-2">
+      <div class="bg-white/10 rounded-xl px-2 py-1.5">
+        <div id="mc-lbl-u" class="text-[9px] text-slate-300">Umbra</div>
+        <div id="mc-val-u" class="font-mono font-bold text-rose-300">8.0 cm</div>
+      </div>
+      <div class="bg-white/10 rounded-xl px-2 py-1.5">
+        <div id="mc-lbl-p" class="text-[9px] text-slate-300">Penumbra</div>
+        <div id="mc-val-p" class="font-mono font-bold text-cyan-300">0.0 cm</div>
+      </div>
+    </div>
+    <div class="bg-white/10 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-[11px]">
+      <span id="mc-lbl-sharp" class="text-slate-300">Edge Sharpness</span>
+      <span id="mc-val-sharp" class="font-bold text-emerald-300">Razor Sharp</span>
+    </div>
+  </div>
+
+  <!-- BOTTOM GUIDED 4-STEP CARD & CONTROLS -->
+  <footer class="fixed bottom-2 left-2 right-2 z-20 flex justify-center pointer-events-none">
+    <div class="glass pointer-events-auto rounded-2xl p-2.5 sm:p-3 w-full max-w-5xl space-y-2">
+      <!-- 4 Step Progress Pills -->
+      <div class="flex items-center gap-1">
+        <div id="pill-1" class="step-pill-active flex-1 text-center py-1 rounded-lg text-[9px] sm:text-xs font-bold transition">1. Screen (40 cm)</div>
+        <div id="pill-2" class="bg-slate-700/70 text-slate-300 flex-1 text-center py-1 rounded-lg text-[9px] sm:text-xs font-bold transition">2. Light (0 cm)</div>
+        <div id="pill-3" class="bg-slate-700/70 text-slate-300 flex-1 text-center py-1 rounded-lg text-[9px] sm:text-xs font-bold transition">3. Disc (3 cm)</div>
+        <div id="pill-4" class="bg-slate-700/70 text-slate-300 flex-1 text-center py-1 rounded-lg text-[9px] sm:text-xs font-bold transition">4. Experiment</div>
+      </div>
+
+      <!-- Prompt + Controls Row -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <div class="flex items-start gap-2 min-w-0">
+          <span class="hand-anim text-base shrink-0">✋</span>
+          <div class="min-w-0">
+            <p id="ui-step-prompt" class="text-[11px] sm:text-xs text-slate-100 leading-snug">
+              Step 1: Drag the Graph-Paper Screen from the side tray onto the glowing 40 cm slot on the optical bench.
+            </p>
+            <span id="ui-step-badge" class="inline-block mt-1 text-[10px] font-bold text-emerald-300 bg-emerald-950/80 border border-emerald-500/30 px-2 py-0.5 rounded-full">0 / 1 Placed</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <!-- Step 4 Experiment Controls -->
+          <div id="step4-controls" class="hidden flex flex-wrap items-center gap-1.5">
+            <!-- Light Source Toggle -->
+            <button id="btn-source" type="button" class="px-2.5 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold border border-sky-400/40 transition cursor-pointer">
+              <span id="ui-src-btn">Source: Point LED</span>
+            </button>
+
+            <!-- Distance Slider + Presets -->
+            <div class="flex items-center gap-1.5 bg-white/10 rounded-xl px-2.5 py-1.5 border border-white/10">
+              <span class="text-[11px] font-bold text-sky-300">d</span>
+              <input id="dist-slider" type="range" min="10" max="30" value="15" step="1" class="dist-slider w-20 sm:w-24" />
+              <span id="dist-val" class="font-mono text-xs font-bold text-white w-10 text-right">15 cm</span>
+              <div class="flex items-center gap-0.5 ml-0.5">
+                <button data-dist="10" class="preset-btn px-1.5 py-0.5 rounded bg-black/35 hover:bg-sky-600 text-[10px] font-mono font-bold text-slate-200 cursor-pointer">10</button>
+                <button data-dist="15" class="preset-btn btn-active px-1.5 py-0.5 rounded bg-sky-600 text-[10px] font-mono font-bold text-white cursor-pointer">15</button>
+                <button data-dist="25" class="preset-btn px-1.5 py-0.5 rounded bg-black/35 hover:bg-sky-600 text-[10px] font-mono font-bold text-slate-200 cursor-pointer">25</button>
+              </div>
+            </div>
+
+            <!-- Graph Grid ON/OFF -->
+            <button id="btn-grid" type="button" class="btn-active px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer">
+              <span id="ui-grid-btn">Grid: ON</span>
+            </button>
+
+            <!-- 3D Boundary Rays ON/OFF -->
+            <button id="btn-rays" type="button" class="btn-active px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer">
+              <span id="ui-rays-btn">Rays: ON</span>
+            </button>
+          </div>
+
+          <!-- Previous / Next / Auto-Arrange -->
+          <button id="btn-prev" type="button" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition cursor-pointer disabled:opacity-40" disabled>
+            ← <span id="ui-prev-btn">Previous</span>
+          </button>
+
+          <button id="btn-next" type="button" class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition cursor-pointer">
+            <span id="ui-next-btn">Next</span> →
+          </button>
+
+          <button id="btn-auto" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-700/80 hover:bg-emerald-600 text-white text-xs font-semibold border border-emerald-400/30 transition cursor-pointer">
+            <span id="ui-auto-btn">Auto-Arrange</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MORE INFO MODAL -->
+  <div id="info-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass bg-slate-900/95 rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-white/20">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
+        <h2 id="info-modal-title" class="text-base sm:text-lg font-bold text-white">
+          Umbra &amp; Penumbra — Concept Guide
+        </h2>
+        <button id="info-close" type="button" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-300 font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="info-modal-body" class="p-5 overflow-y-auto custom-scroll space-y-3.5 text-xs sm:text-sm text-slate-200 leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 glass rounded-full px-4 py-1.5 text-xs font-semibold text-white shadow-lg pointer-events-none"></div>
+
+  <!-- MAIN THREE.JS SIMULATION SCRIPT -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    // -------------------------------------------------------------------------
+    // 1. BILINGUAL DICTIONARY (English / Kannada)
+    // -------------------------------------------------------------------------
+    const I18N = {
+      en: {
+        title: "Umbra & Penumbra Shadow Lab",
+        subtitle: "Grade 7 Science • Shadow Sharpness & Geometry",
+        langBtn: "ಕನ್ನಡ",
+        labelsOn: "Labels: ON",
+        labelsOff: "Labels: OFF",
+        infoBtn: "MORE INFO",
+        resetBtn: "Reset",
+        prevBtn: "Previous",
+        nextBtn: "Next",
+        autoBtn: "Auto-Arrange",
+        camBench: "3D Bench",
+        camFront: "Screen Front",
+        camSide: "Side Optical",
+        p1: "1. Screen (40 cm)",
+        p2: "2. Light (0 cm)",
+        p3: "3. Disc (3 cm)",
+        p4: "4. Experiment",
+        step1Prompt: "Step 1: Drag the Graph-Paper Screen from the side tray onto the glowing 40 cm slot on the optical bench.",
+        step2Prompt: "Step 2: Drag the Light Source (Point LED / Broad Diffused Torch) from the tray onto the glowing 0 cm slot.",
+        step3Prompt: "Step 3: Drag the 3 cm Opaque Circular Disc stand from the tray onto the calibrated cm ruler track (10–30 cm).",
+        step4Prompt: "Step 4: Drag the disc along 10–30 cm, switch Point vs Broad source, toggle Grid/Rays, or click the screen shadow!",
+        placedFmt: (a, b) => `${a} / ${b} Placed`,
+        readyObserve: "Drag Disc • Click Shadow",
+        srcPointBtn: "Source: Point LED",
+        srcBroadBtn: "Source: Broad Diffused",
+        badgePoint: "Point LED",
+        badgeBroad: "Broad Source",
+        gridOn: "Grid: ON",
+        gridOff: "Grid: OFF",
+        raysOn: "Rays: ON",
+        raysOff: "Rays: OFF",
+        dataTitle: "Live Shadow Data",
+        dtDist: "Object Distance (d)",
+        dtUmbra: "Umbra Diameter",
+        dtPenumbra: "Penumbra Diameter",
+        clickHint: "Click the screen shadow to inspect exact values!",
+        mcTitle: "Shadow Measurement",
+        mcUmbra: "Umbra",
+        mcPenumbra: "Penumbra",
+        mcSharp: "Edge Sharpness",
+        sharpRazor: "Razor Sharp",
+        sharpSoft: "Soft Gradient",
+        lblSource: "Light Source",
+        lblDisc: "Opaque Disc (3 cm)",
+        lblUmbra: "Umbra",
+        lblPenumbra: "Penumbra",
+        lblScreen: "Graph Screen (40 cm)",
+        toastSnap: "Snapped into place!",
+        toastAuto: "Lab arranged! Drag the disc or click the shadow.",
+        toastReset: "Lab reset to Step 1.",
+        infoTitle: "Umbra & Penumbra — Concept Guide",
+        infoHTML: `
+          <div class="p-3.5 rounded-2xl bg-sky-950/60 border border-sky-500/30">
+            <h3 class="font-bold text-sky-300 mb-1">1. Rectilinear Propagation of Light</h3>
+            <p>Light travels in straight lines. When an <strong>opaque object</strong> (our 3 cm disc) blocks the path of light, a shadow forms behind it on the screen.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-rose-950/60 border border-rose-500/30">
+            <h3 class="font-bold text-rose-300 mb-1">2. Umbra vs. Penumbra Geometry</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li><strong>Point Light Source:</strong> Rays come from a single tiny point, creating a <strong>razor-sharp dark shadow (Umbra)</strong> with no partial shadow. Formula: <code>D = 3 × (40 / d)</code>.</li>
+              <li><strong>Broad (Extended) Source:</strong> Rays originate across a wide glowing aperture (2.4 cm). This creates a dark central core (<strong>Umbra</strong>) surrounded by a soft, partially lit ring (<strong>Penumbra</strong>).</li>
+            </ul>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-950/60 border border-amber-500/30">
+            <h3 class="font-bold text-amber-300 mb-1">3. Real-World Eclipse Connection</h3>
+            <p>The Sun is a huge <strong>broad light source</strong>! During a <strong>Solar Eclipse</strong>, observers inside the Moon’s <strong>Umbra</strong> see a Total Solar Eclipse, while observers inside the <strong>Penumbra</strong> see a Partial Solar Eclipse.</p>
+          </div>
+        `
+      },
+      kn: {
+        title: "ಅಂಬ್ರಾ ಮತ್ತು ಪೆನಂಬ್ರಾ – ನೆರಳಿನ ಪ್ರಯೋಗಾಲಯ",
+        subtitle: "7ನೇ ತರಗತಿ ವಿಜ್ಞಾನ • ನೆರಳಿನ ತೀಕ್ಷ್ಣತೆ ಮತ್ತು ಅಳತೆ",
+        langBtn: "English",
+        labelsOn: "ಲೇಬಲ್‌ಗಳು: ಆನ್",
+        labelsOff: "ಲೇಬಲ್‌ಗಳು: ಆಫ್",
+        infoBtn: "ಹೆಚ್ಚಿನ ಮಾಹಿತಿ",
+        resetBtn: "ಮರುಹೊಂದಿಸಿ",
+        prevBtn: "ಹಿಂದೆ",
+        nextBtn: "ಮುಂದೆ",
+        autoBtn: "ಸ್ವಯಂ ಜೋಡಿಸಿ",
+        camBench: "3D ಬೆಂಚ್",
+        camFront: "ಪರದೆ ಮುಂಭಾಗ",
+        camSide: "ಬದಿ ನೋಟ",
+        p1: "1. ಪರದೆ (40 cm)",
+        p2: "2. ಬೆಳಕು (0 cm)",
+        p3: "3. ತಟ್ಟೆ (3 cm)",
+        p4: "4. ಪ್ರಯೋಗ",
+        step1Prompt: "ಹಂತ 1: ಗ್ರಾಫ್-ಪೇಪರ್ ಪರದೆಯನ್ನು ಬದಿಯ ಟ್ರೇಯಿಂದ ಆಪ್ಟಿಕಲ್ ಬೆಂಚ್‌ನ 40 cm ಸ್ಥಾನಕ್ಕೆ ಎಳೆಯಿರಿ.",
+        step2Prompt: "ಹಂತ 2: ಬೆಳಕಿನ ಮೂಲವನ್ನು (ಬಿಂದು LED / ವಿಶಾಲ ಟಾರ್ಚ್) 0 cm ಹೊಳೆಯುವ ಸ್ಥಾನಕ್ಕೆ ಎಳೆಯಿರಿ.",
+        step3Prompt: "ಹಂತ 3: 3 cm ಅಪಾರದರ್ಶಕ ತಟ್ಟೆಯ ಸ್ಟ್ಯಾಂಡ್ ಅನ್ನು 10–30 cm ಅಳತೆ ಪಟ್ಟಿಯ ಮೇಲೆ ಎಳೆಯಿರಿ.",
+        step4Prompt: "ಹಂತ 4: ತಟ್ಟೆಯನ್ನು 10–30 cm ವರೆಗೆ ಎಳೆಯಿರಿ, ಬಿಂದು vs ವಿಶಾಲ ಬೆಳಕು ಬದಲಿಸಿ, ಗ್ರಿಡ್/ಕಿರಣಗಳನ್ನು ಪರೀಕ್ಷಿಸಿ!",
+        placedFmt: (a, b) => `${a} / ${b} ಜೋಡಿಸಲಾಗಿದೆ`,
+        readyObserve: "ತಟ್ಟೆ ಎಳೆಯಿರಿ • ನೆರಳು ಕ್ಲಿಕ್ ಮಾಡಿ",
+        srcPointBtn: "ಮೂಲ: ಬಿಂದು LED",
+        srcBroadBtn: "ಮೂಲ: ವಿಶಾಲ ಬೆಳಕು",
+        badgePoint: "ಬಿಂದು ಬೆಳಕು",
+        badgeBroad: "ವಿಶಾಲ ಬೆಳಕು",
+        gridOn: "ಗ್ರಿಡ್: ಆನ್",
+        gridOff: "ಗ್ರಿಡ್: ಆಫ್",
+        raysOn: "ಕಿರಣಗಳು: ಆನ್",
+        raysOff: "ಕಿರಣಗಳು: ಆಫ್",
+        dataTitle: "ನೇರ ನೆರಳಿನ ಮಾಹಿತಿ",
+        dtDist: "ವಸ್ತುವಿನ ದೂರ (d)",
+        dtUmbra: "ಅಂಬ್ರಾ ವ್ಯಾಸ",
+        dtPenumbra: "ಪೆನಂಬ್ರಾ ವ್ಯಾಸ",
+        clickHint: "ನಿಖರ ಅಳತೆಗಾಗಿ ಪರದೆಯ ನೆರಳಿನ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ!",
+        mcTitle: "ನೆರಳಿನ ಅಳತೆ",
+        mcUmbra: "ಅಂಬ್ರಾ",
+        mcPenumbra: "ಪೆನಂಬ್ರಾ",
+        mcSharp: "ನೆರಳಿನ ತೀಕ್ಷ್ಣತೆ",
+        sharpRazor: "ಅತ್ಯಂತ ತೀಕ್ಷ್ಣ",
+        sharpSoft: "ಮೃದು / ಮಸುಕು",
+        lblSource: "ಬೆಳಕಿನ ಮೂಲ",
+        lblDisc: "ಅಪಾರದರ್ಶಕ ತಟ್ಟೆ (3 cm)",
+        lblUmbra: "ಅಂಬ್ರಾ",
+        lblPenumbra: "ಪೆನಂಬ್ರಾ",
+        lblScreen: "ಗ್ರಾಫ್ ಪರದೆ (40 cm)",
+        toastSnap: "ಸರಿಯಾದ ಸ್ಥಾನದಲ್ಲಿ ಜೋಡಿಸಲಾಗಿದೆ!",
+        toastAuto: "ಪ್ರಯೋಗಾಲಯ ಸಿದ್ಧವಾಗಿದೆ! ತಟ್ಟೆ ಎಳೆಯಿರಿ.",
+        toastReset: "ಹಂತ 1 ಕ್ಕೆ ಮರುಹೊಂದಿಸಲಾಗಿದೆ.",
+        infoTitle: "ಅಂಬ್ರಾ ಮತ್ತು ಪೆನಂಬ್ರಾ — ಮಾಹಿತಿ",
+        infoHTML: `
+          <div class="p-3.5 rounded-2xl bg-sky-950/60 border border-sky-500/30">
+            <h3 class="font-bold text-sky-300 mb-1">1. ಬೆಳಕಿನ ನೇರರೇಖಾ ಪ್ರಸರಣ</h3>
+            <p>ಬೆಳಕು ನೇರ ರೇಖೆಯಲ್ಲಿ ಚಲಿಸುತ್ತದೆ. <strong>ಅಪಾರದರ್ಶಕ ವಸ್ತು</strong> (3 cm ತಟ್ಟೆ) ಬೆಳಕಿನ ಹಾದಿಯನ್ನು ತಡೆದಾಗ ಅದರ ಹಿಂದೆ ನೆರಳು ಉಂಟಾಗುತ್ತದೆ.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-rose-950/60 border border-rose-500/30">
+            <h3 class="font-bold text-rose-300 mb-1">2. ಅಂಬ್ರಾ ಮತ್ತು ಪೆನಂಬ್ರಾ</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li><strong>ಬಿಂದು ಬೆಳಕಿನ ಮೂಲ:</strong> ಸಣ್ಣ ಬಿಂದುವಿನಿಂದ ಬರುವ ಬೆಳಕು <strong>ತೀಕ್ಷ್ಣವಾದ ಕಪ್ಪು ನೆರಳನ್ನು (ಅಂಬ್ರಾ)</strong> ಮಾತ್ರ ಉಂಟುಮಾಡುತ್ತದೆ.</li>
+              <li><strong>ವಿಶಾಲ ಬೆಳಕಿನ ಮೂಲ:</strong> ಅಗಲವಾದ (2.4 cm) ಬೆಳಕಿನ ಮೂಲವು ಮಧ್ಯದಲ್ಲಿ ಗಾಢ ಕಪ್ಪು ಭಾಗ (<strong>ಅಂಬ್ರಾ</strong>) ಮತ್ತು ಸುತ್ತಲೂ ಮಸುಕಾದ ನೆರಳಿನ ಉಂಗುರವನ್ನು (<strong>ಪೆನಂಬ್ರಾ</strong>) ಉಂಟುಮಾಡುತ್ತದೆ.</li>
+            </ul>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-950/60 border border-amber-500/30">
+            <h3 class="font-bold text-amber-300 mb-1">3. ಗ್ರಹಣಗಳೊಂದಿಗೆ ಸಂಬಂಧ</h3>
+            <p>ಸೂರ್ಯ ಒಂದು ಬೃಹತ್ <strong>ವಿಶಾಲ ಬೆಳಕಿನ ಮೂಲ</strong>. ಸೂರ್ಯಗ್ರಹಣದ ಸಮಯದಲ್ಲಿ ಚಂದ್ರನ <strong>ಅಂಬ್ರಾ</strong> ನೆರಳಿನಲ್ಲಿರುವವರಿಗೆ ಪೂರ್ಣ ಗ್ರಹಣ ಮತ್ತು <strong>ಪೆನಂಬ್ರಾ</strong> ನೆರಳಿನಲ್ಲಿರುವವರಿಗೆ ಭಾಗಶಃ ಗ್ರಹಣ ಕಾಣಿಸುತ್ತದೆ.</p>
+          </div>
+        `
+      }
+    };
+
+    function playSnapSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(540, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(920, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.18);
+      } catch (_) {}
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. PHYSICS & COORDINATE MAPPING
+    // -------------------------------------------------------------------------
+    const BENCH_LEN_CM = 40;
+    const BENCH_LEN_UNITS = 8.0; // 1 cm = 0.2 scene units
+    const cmToX = (cm) => -BENCH_LEN_UNITS / 2 + (cm / BENCH_LEN_CM) * BENCH_LEN_UNITS;
+    const xToCm = (x) => ((x + BENCH_LEN_UNITS / 2) / BENCH_LEN_UNITS) * BENCH_LEN_CM;
+
+    const D_DISC_CM = 3.0;     // 3 cm opaque circular disc
+    const D_BROAD_CM = 2.4;    // 2.4 cm broad tissue-diffused torch aperture
+    const SCREEN_DIST_CM = 40.0;
+    const OPTICAL_AXIS_Y = 1.65;
+
+    let lang = 'en';
+    let labelsVisible = true;
+    let currentStep = 1; // 1: Screen, 2: Light Source, 3: Disc, 4: Experiment
+    let sourceMode = 'point'; // 'point' | 'broad'
+    let discDistCm = 15;      // 10 to 30 cm
+    let gridVisible = true;
+    let raysVisible = true;
+
+    const placed = { screen: false, source: false, disc: false };
+
+    function computeShadowGeometry(dCm, mode) {
+      const D_obj = D_DISC_CM;
+      const L = SCREEN_DIST_CM;
+      if (mode === 'point') {
+        const dUmbra = D_obj * (L / dCm);
+        return { dUmbra, dPenumbra: 0, isPoint: true };
+      } else {
+        const D_src = D_BROAD_CM;
+        const dUmbra = Math.max(0, (D_obj * L - D_src * (L - dCm)) / dCm);
+        const dPenumbra = (D_obj * L + D_src * (L - dCm)) / dCm;
+        return { dUmbra, dPenumbra, isPoint: false };
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. PROCEDURAL CANVAS TEXTURES (Ruler + Live Shadow Graph Screen)
+    // -------------------------------------------------------------------------
+    function createRulerTexture() {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 1024, 128);
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 1020, 124);
+
+      for (let cm = 0; cm <= 40; cm++) {
+        const x = (cm / 40) * 980 + 22;
+        const isMajor = cm % 5 === 0;
+        ctx.strokeStyle = isMajor ? '#38bdf8' : '#94a3b8';
+        ctx.lineWidth = isMajor ? 3 : 1.5;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, isMajor ? 48 : 26); ctx.stroke();
+        if (isMajor) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 24px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(cm + '', x, 92);
+        }
+      }
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 18px Inter, sans-serif';
+      ctx.fillText('cm', 1002, 118);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // Offscreen canvas for dynamic shadow + toggleable 1cm x 1cm graph paper grid
+    const SCREEN_PX = 512;
+    const SCREEN_CM_SPAN = 16.0; // Screen represents 16 cm x 16 cm graph sheet
+    const screenCanvas = document.createElement('canvas');
+    screenCanvas.width = SCREEN_PX;
+    screenCanvas.height = SCREEN_PX;
+    const screenCtx = screenCanvas.getContext('2d');
+    const screenTex = new THREE.CanvasTexture(screenCanvas);
+
+    function redrawScreenTexture() {
+      const ctx = screenCtx;
+      const cx = SCREEN_PX / 2;
+      const cy = SCREEN_PX / 2;
+      const pxPerCm = SCREEN_PX / SCREEN_CM_SPAN;
+
+      // Illuminated warm white paper background
+      const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, SCREEN_PX * 0.72);
+      if (placed.source && currentStep === 4) {
+        bgGrad.addColorStop(0, '#fffdf5');
+        bgGrad.addColorStop(0.75, '#f1f5f9');
+        bgGrad.addColorStop(1, '#cbd5e1');
+      } else {
+        bgGrad.addColorStop(0, '#e2e8f0');
+        bgGrad.addColorStop(1, '#cbd5e1');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, SCREEN_PX, SCREEN_PX);
+
+      // Optional 1 cm x 1 cm Graph Grid
+      if (gridVisible) {
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.25)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i <= SCREEN_CM_SPAN; i++) {
+          const p = i * pxPerCm;
+          ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, SCREEN_PX); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(SCREEN_PX, p); ctx.stroke();
+        }
+        // Center crosshair
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, SCREEN_PX); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(SCREEN_PX, cy); ctx.stroke();
+      }
+
+      // Draw Shadow when light source & disc are placed
+      if (placed.source && placed.disc && currentStep >= 3) {
+        const { dUmbra, dPenumbra, isPoint } = computeShadowGeometry(discDistCm, sourceMode);
+        if (isPoint) {
+          // Razor-sharp Umbra circle
+          const rU = (dUmbra / 2) * pxPerCm;
+          ctx.fillStyle = '#070b14';
+          ctx.beginPath();
+          ctx.arc(cx, cy, rU, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Broad source: smooth gradient from dark Umbra core through Penumbra ring to light
+          const rU = (dUmbra / 2) * pxPerCm;
+          const rP = (dPenumbra / 2) * pxPerCm;
+          const grad = ctx.createRadialGradient(cx, cy, Math.max(0, rU), cx, cy, Math.max(rU + 1, rP));
+          grad.addColorStop(0.0, 'rgba(7, 11, 20, 0.98)');
+          grad.addColorStop(0.25, 'rgba(15, 23, 42, 0.80)');
+          grad.addColorStop(0.75, 'rgba(30, 41, 59, 0.25)');
+          grad.addColorStop(1.0, 'rgba(241, 245, 249, 0.0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rP, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Subtle border
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, SCREEN_PX - 6, SCREEN_PX - 6);
+      screenTex.needsUpdate = true;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. THREE.JS SCENE, CAMERA, RENDERERS & LIGHTING
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const labelContainer = document.getElementById('label-container');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b14);
+    scene.fog = new THREE.Fog(0x070b14, 15, 34);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    const CAM_PRESETS = {
+      bench: { pos: new THREE.Vector3(0.4, 3.8, 9.6), target: new THREE.Vector3(0, 1.35, 0) },
+      front: { pos: new THREE.Vector3(-0.8, 1.9, 1.8), target: new THREE.Vector3(4.0, 1.65, 0) },
+      side:  { pos: new THREE.Vector3(0, 2.0, 9.8),   target: new THREE.Vector3(0, 1.45, 0) }
+    };
+    let camAnim = null;
+    camera.position.copy(CAM_PRESETS.bench.pos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelContainer.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(CAM_PRESETS.bench.target);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 2.8;
+    controls.maxDistance = 16;
+    controls.maxPolarAngle = Math.PI * 0.49;
+
+    scene.add(new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 0.72));
+    const keyLight = new THREE.DirectionalLight(0xe2e8f0, 0.85);
+    keyLight.position.set(4, 9, 6);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+
+    // Optical Bench Base & Calibrated Ruler Track
+    const bench = new THREE.Mesh(
+      new THREE.BoxGeometry(9.6, 0.35, 3.0),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.25 })
+    );
+    bench.position.set(0, -0.175, 0);
+    bench.receiveShadow = true;
+    scene.add(bench);
+
+    const rulerMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.36, 0.68),
+      new THREE.MeshStandardMaterial({ map: createRulerTexture(), roughness: 0.5 })
+    );
+    rulerMesh.rotation.x = -Math.PI / 2;
+    rulerMesh.position.set(0, 0.01, 0.75);
+    scene.add(rulerMesh);
+
+    const railGroove = new THREE.Mesh(
+      new THREE.BoxGeometry(8.6, 0.04, 0.36),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.6 })
+    );
+    railGroove.position.set(0, 0.02, 0);
+    scene.add(railGroove);
+
+    // Front Staging Tray for draggable items
+    const tray = new THREE.Mesh(
+      new THREE.BoxGeometry(7.2, 0.08, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.2 })
+    );
+    tray.position.set(0, -0.04, 2.35);
+    scene.add(tray);
+
+    // -------------------------------------------------------------------------
+    // 5. DRAGGABLE APPARATUS, SNAP SLOTS & 3D BOUNDARY RAYS
+    // -------------------------------------------------------------------------
+    function makeLabel(text, cls = '') {
+      const el = document.createElement('div');
+      el.className = 'label-3d ' + cls;
+      el.textContent = text;
+      return new CSS2DObject(el);
+    }
+
+    const HOMES = {
+      screen: new THREE.Vector3(2.4, 0, 2.35),
+      source: new THREE.Vector3(-2.4, 0, 2.35),
+      disc:   new THREE.Vector3(0.0, 0, 2.35)
+    };
+
+    // Glowing Target Slot Rings
+    const slotScreenMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+    const slotScreen = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 32), slotScreenMat);
+    slotScreen.rotation.x = -Math.PI / 2; slotScreen.position.set(cmToX(40), 0.03, 0); scene.add(slotScreen);
+
+    const slotSourceMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+    const slotSource = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.54, 32), slotSourceMat);
+    slotSource.rotation.x = -Math.PI / 2; slotSource.position.set(cmToX(0), 0.03, 0); scene.add(slotSource);
+
+    const slotDiscStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.0, 0.48),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
+    );
+    slotDiscStrip.rotation.x = -Math.PI / 2; slotDiscStrip.position.set(cmToX(20), 0.035, 0); scene.add(slotDiscStrip);
+
+    // 1. Graph-Paper Screen (40 cm)
+    const screenGroup = new THREE.Group();
+    screenGroup.position.copy(HOMES.screen);
+    screenGroup.scale.set(0.42, 0.42, 0.42);
+    screenGroup.userData = { dragType: 'screen' };
+    scene.add(screenGroup);
+
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.65 });
+    const sBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 1.4), standMat);
+    sBase.position.y = 0.07; sBase.userData = { dragType: 'screen', parentGroup: screenGroup }; screenGroup.add(sBase);
+
+    const screenBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 3.2, 3.2),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+    );
+    screenBoard.position.y = OPTICAL_AXIS_Y; screenBoard.castShadow = true;
+    screenBoard.userData = { dragType: 'screen', parentGroup: screenGroup };
+    screenGroup.add(screenBoard);
+
+    const screenFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.05, 3.05),
+      new THREE.MeshBasicMaterial({ map: screenTex })
+    );
+    screenFace.position.set(-0.065, OPTICAL_AXIS_Y, 0);
+    screenFace.rotation.y = -Math.PI / 2;
+    screenFace.userData = { isScreenFace: true, parentGroup: screenGroup };
+    screenGroup.add(screenFace);
+
+    const lblScreen = makeLabel(I18N[lang].lblScreen, 'screen');
+    lblScreen.position.set(0, 3.55, 0); screenGroup.add(lblScreen);
+
+    const lblUmbra = makeLabel(I18N[lang].lblUmbra, 'umbra');
+    lblUmbra.position.set(-0.2, OPTICAL_AXIS_Y, 0); lblUmbra.visible = false; screenGroup.add(lblUmbra);
+
+    const lblPenumbra = makeLabel(I18N[lang].lblPenumbra, 'penumbra');
+    lblPenumbra.position.set(-0.2, OPTICAL_AXIS_Y + 0.9, 0.55); lblPenumbra.visible = false; screenGroup.add(lblPenumbra);
+
+    // 2. Switchable Light Source (0 cm)
+    const sourceGroup = new THREE.Group();
+    sourceGroup.position.copy(HOMES.source);
+    sourceGroup.userData = { dragType: 'source' };
+    scene.add(sourceGroup);
+
+    const srcBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.65), standMat);
+    srcBase.position.y = 0.07; srcBase.userData = { dragType: 'source', parentGroup: sourceGroup }; sourceGroup.add(srcBase);
+    const srcPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.55, 14), standMat);
+    srcPost.position.y = 0.85; srcPost.userData = { dragType: 'source', parentGroup: sourceGroup }; sourceGroup.add(srcPost);
+    const srcHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.72, 24), standMat);
+    srcHousing.rotation.z = Math.PI / 2; srcHousing.position.set(-0.22, OPTICAL_AXIS_Y, 0);
+    srcHousing.userData = { dragType: 'source', parentGroup: sourceGroup }; sourceGroup.add(srcHousing);
+
+    // Point LED emitter vs Broad tissue-diffused head
+    const pointEmitter = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    pointEmitter.position.set(0.15, OPTICAL_AXIS_Y, 0);
+    sourceGroup.add(pointEmitter);
+
+    const broadEmitter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.26, 0.26, 0.06, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a })
+    );
+    broadEmitter.rotation.z = Math.PI / 2;
+    broadEmitter.position.set(0.15, OPTICAL_AXIS_Y, 0);
+    broadEmitter.visible = false;
+    sourceGroup.add(broadEmitter);
+
+    const lblSource = makeLabel(I18N[lang].lblSource, 'source');
+    lblSource.position.set(0, 2.38, 0); sourceGroup.add(lblSource);
+
+    // 3. Movable 3 cm Opaque Circular Disc Stand (10–30 cm)
+    const discGroup = new THREE.Group();
+    discGroup.position.copy(HOMES.disc);
+    discGroup.userData = { dragType: 'disc' };
+    scene.add(discGroup);
+
+    const dBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.6), standMat);
+    dBase.position.y = 0.06; dBase.userData = { dragType: 'disc', parentGroup: discGroup }; discGroup.add(dBase);
+    const dPost = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 12), standMat);
+    dPost.position.y = 0.82; dPost.userData = { dragType: 'disc', parentGroup: discGroup }; discGroup.add(dPost);
+
+    const discMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.32, 0.05, 32),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.5 })
+    );
+    discMesh.rotation.z = Math.PI / 2;
+    discMesh.position.y = OPTICAL_AXIS_Y;
+    discMesh.castShadow = true;
+    discMesh.userData = { dragType: 'disc', parentGroup: discGroup };
+    discGroup.add(discMesh);
+
+    const lblDisc = makeLabel(I18N[lang].lblDisc, 'disc');
+    lblDisc.position.set(0, 2.38, 0); discGroup.add(lblDisc);
+
+    // 4. 3D Boundary Ray Lines (showing Umbra & Penumbra geometry)
+    const rayGroup = new THREE.Group();
+    scene.add(rayGroup);
+
+    function rebuildBoundaryRays() {
+      while (rayGroup.children.length > 0) rayGroup.remove(rayGroup.children[0]);
+      if (!raysVisible || !placed.screen || !placed.source || !placed.disc) return;
+
+      const xSrc = cmToX(0);
+      const xDisc = cmToX(discDistCm);
+      const xScr = cmToX(40);
+      const rDisc = 0.32;
+      const rSrc = sourceMode === 'point' ? 0.0 : 0.256; // 2.4 cm / 3.0 cm ratio
+
+      const { dUmbra, dPenumbra } = computeShadowGeometry(discDistCm, sourceMode);
+      const rUmbraUnits = (dUmbra / D_DISC_CM) * rDisc;
+      const rPenUnits = (dPenumbra / D_DISC_CM) * rDisc;
+
+      const addLine = (p1, p2, color) => {
+        const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        rayGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.85 })));
+      };
+
+      if (sourceMode === 'point') {
+        addLine(new THREE.Vector3(xSrc, OPTICAL_AXIS_Y, 0), new THREE.Vector3(xScr, OPTICAL_AXIS_Y + rUmbraUnits, 0), 0xfde047);
+        addLine(new THREE.Vector3(xSrc, OPTICAL_AXIS_Y, 0), new THREE.Vector3(xScr, OPTICAL_AXIS_Y - rUmbraUnits, 0), 0xfde047);
+      } else {
+        // Outer Penumbra rays (crossed)
+        addLine(new THREE.Vector3(xSrc, OPTICAL_AXIS_Y + rSrc, 0), new THREE.Vector3(xScr, OPTICAL_AXIS_Y - rPenUnits, 0), 0x38bdf8);
+        addLine(new THREE.Vector3(xSrc, OPTICAL_AXIS_Y - rSrc, 0), new THREE.Vector3(xScr, OPTICAL_AXIS_Y + rPenUnits, 0), 0x38bdf8);
+        // Inner Umbra rays (straight)
+        addLine(new THREE.Vector3(xSrc, OPTICAL_AXIS_Y + rSrc, 0), new THREE.Vector3(xScr, OPTICAL_AXIS_Y + rUmbraUnits, 0), 0xf87171);
+        addLine(new THREE.Vector3(xSrc, OPTICAL_AXIS_Y - rSrc, 0), new THREE.Vector3(xScr, OPTICAL_AXIS_Y - rUmbraUnits, 0), 0xf87171);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. UPDATE STATE, DATA PANEL & LANGUAGE
+    // -------------------------------------------------------------------------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function updateSimulation() {
+      const t = I18N[lang];
+      pointEmitter.visible = sourceMode === 'point';
+      broadEmitter.visible = sourceMode === 'broad';
+
+      const { dUmbra, dPenumbra, isPoint } = computeShadowGeometry(discDistCm, sourceMode);
+      redrawScreenTexture();
+      rebuildBoundaryRays();
+
+      // Update live data readout
+      document.getElementById('dt-val-dist').textContent = `${discDistCm} cm`;
+      document.getElementById('dt-val-umbra').textContent = `${dUmbra.toFixed(1)} cm`;
+      document.getElementById('dt-val-penumbra').textContent = isPoint ? `0.0 cm` : `${dPenumbra.toFixed(1)} cm`;
+      document.getElementById('ui-src-badge').textContent = isPoint ? t.badgePoint : t.badgeBroad;
+      document.getElementById('dist-val').textContent = `${discDistCm} cm`;
+
+      // Update floating screen shadow labels
+      lblUmbra.visible = currentStep === 4 && dUmbra > 0.2;
+      lblPenumbra.visible = currentStep === 4 && !isPoint;
+      lblUmbra.element.textContent = `${t.lblUmbra}: ${dUmbra.toFixed(1)} cm`;
+      lblPenumbra.element.textContent = `${t.lblPenumbra}: ${dPenumbra.toFixed(1)} cm`;
+
+      // Update measurement card if open
+      if (!document.getElementById('measure-card').classList.contains('hidden')) {
+        updateMeasureCard();
+      }
+    }
+
+    function updateMeasureCard() {
+      const t = I18N[lang];
+      const { dUmbra, dPenumbra, isPoint } = computeShadowGeometry(discDistCm, sourceMode);
+      document.getElementById('mc-title').textContent = t.mcTitle;
+      document.getElementById('mc-lbl-u').textContent = t.mcUmbra;
+      document.getElementById('mc-lbl-p').textContent = t.mcPenumbra;
+      document.getElementById('mc-lbl-sharp').textContent = t.mcSharp;
+      document.getElementById('mc-val-u').textContent = `${dUmbra.toFixed(1)} cm`;
+      document.getElementById('mc-val-p').textContent = isPoint ? `0.0 cm` : `${dPenumbra.toFixed(1)} cm`;
+      document.getElementById('mc-val-sharp').textContent = isPoint ? t.sharpRazor : t.sharpSoft;
+    }
+
+    function updateStepUI() {
+      const t = I18N[lang];
+      document.getElementById('btn-prev').disabled = currentStep === 1;
+      document.getElementById('btn-next').classList.toggle('hidden', currentStep === 4);
+      document.getElementById('step4-controls').classList.toggle('hidden', currentStep !== 4);
+      document.getElementById('data-panel').classList.toggle('hidden', currentStep !== 4);
+      document.getElementById('btn-auto').classList.toggle('hidden', currentStep === 4);
+
+      const pTexts = [t.p1, t.p2, t.p3, t.p4];
+      [1, 2, 3, 4].forEach(n => {
+        const p = document.getElementById('pill-' + n);
+        p.textContent = pTexts[n - 1];
+        p.className = 'flex-1 text-center py-1 rounded-lg text-[9px] sm:text-xs font-bold transition ' +
+          (n === currentStep ? 'step-pill-active' : (n < currentStep ? 'step-pill-done' : 'bg-slate-700/70 text-slate-300'));
+      });
+
+      document.getElementById('ui-step-prompt').textContent = t[`step${currentStep}Prompt`];
+
+      const badge = document.getElementById('ui-step-badge');
+      if (currentStep === 1) badge.textContent = t.placedFmt(placed.screen ? 1 : 0, 1);
+      if (currentStep === 2) badge.textContent = t.placedFmt(placed.source ? 1 : 0, 1);
+      if (currentStep === 3) badge.textContent = t.placedFmt(placed.disc ? 1 : 0, 1);
+      if (currentStep === 4) badge.textContent = t.readyObserve;
+
+      slotScreen.visible = currentStep === 1 && !placed.screen;
+      slotSource.visible = currentStep === 2 && !placed.source;
+      slotDiscStrip.visible = (currentStep === 3 && !placed.disc);
+
+      updateSimulation();
+    }
+
+    function autoArrange() {
+      placed.screen = true; screenGroup.position.set(cmToX(40), 0, 0); screenGroup.scale.set(1, 1, 1);
+      placed.source = true; sourceGroup.position.set(cmToX(0), 0, 0);
+      placed.disc = true; discGroup.position.set(cmToX(discDistCm), 0, 0);
+      currentStep = 4;
+      updateStepUI();
+      playSnapSound();
+      showToast(I18N[lang].toastAuto);
+    }
+
+    function applyLanguage() {
+      const t = I18N[lang];
+      document.getElementById('ui-title').textContent = t.title;
+      document.getElementById('ui-subtitle').textContent = t.subtitle;
+      document.getElementById('btn-lang').textContent = t.langBtn;
+      document.getElementById('ui-lbl-btn').textContent = labelsVisible ? t.labelsOn : t.labelsOff;
+      document.getElementById('ui-info-btn').textContent = t.infoBtn;
+      document.getElementById('ui-reset-btn').textContent = t.resetBtn;
+      document.getElementById('ui-prev-btn').textContent = t.prevBtn;
+      document.getElementById('ui-next-btn').textContent = t.nextBtn;
+      document.getElementById('ui-auto-btn').textContent = t.autoBtn;
+      document.getElementById('ui-src-btn').textContent = sourceMode === 'point' ? t.srcPointBtn : t.srcBroadBtn;
+      document.getElementById('ui-grid-btn').textContent = gridVisible ? t.gridOn : t.gridOff;
+      document.getElementById('ui-rays-btn').textContent = raysVisible ? t.raysOn : t.raysOff;
+      document.getElementById('ui-data-title').textContent = t.dataTitle;
+      document.getElementById('dt-lbl-dist').textContent = t.dtDist;
+      document.getElementById('dt-lbl-umbra').textContent = t.dtUmbra;
+      document.getElementById('dt-lbl-penumbra').textContent = t.dtPenumbra;
+      document.getElementById('ui-click-hint').textContent = t.clickHint;
+      document.getElementById('info-modal-title').textContent = t.infoTitle;
+      document.getElementById('info-modal-body').innerHTML = t.infoHTML;
+
+      lblSource.element.textContent = t.lblSource;
+      lblDisc.element.textContent = t.lblDisc;
+      lblScreen.element.textContent = t.lblScreen;
+
+      updateStepUI();
+    }
+
+    function setDiscDistance(cm) {
+      discDistCm = Math.round(Math.max(10, Math.min(30, cm)));
+      if (placed.disc) discGroup.position.set(cmToX(discDistCm), 0, 0);
+      document.getElementById('dist-slider').value = discDistCm;
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        const match = parseInt(b.dataset.dist, 10) === discDistCm;
+        b.classList.toggle('btn-active', match);
+        b.classList.toggle('bg-sky-600', match);
+        b.classList.toggle('bg-black/35', !match);
+      });
+      updateSimulation();
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. FULL 3D RAYCAST DRAG-AND-DROP & SHADOW CLICK
+    // -------------------------------------------------------------------------
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const dragPoint = new THREE.Vector3();
+    let draggedObj = null;
+    let pointerDownPos = { x: 0, y: 0 };
+
+    function getNDC(e) {
+      const r = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    }
+
+    function getDraggableTargets() {
+      if (currentStep === 1 && !placed.screen) return [screenGroup];
+      if (currentStep === 2 && !placed.source) return [sourceGroup];
+      if ((currentStep === 3 || currentStep === 4) && true) return [discGroup];
+      return [];
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      getNDC(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(getDraggableTargets(), true);
+      if (hits.length > 0) {
+        draggedObj = hits[0].object.userData.parentGroup || hits[0].object;
+        controls.enabled = false;
+        renderer.domElement.style.cursor = 'grabbing';
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!draggedObj) return;
+      getNDC(e);
+      raycaster.setFromCamera(pointer, camera);
+      if (raycaster.ray.intersectPlane(dragPlane, dragPoint)) {
+        if (currentStep === 4 && draggedObj.userData.dragType === 'disc') {
+          setDiscDistance(xToCm(dragPoint.x));
+          return;
+        }
+        draggedObj.position.x = THREE.MathUtils.clamp(dragPoint.x, -4.6, 4.6);
+        draggedObj.position.z = THREE.MathUtils.clamp(dragPoint.z, -1.5, 3.0);
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (draggedObj) {
+        const type = draggedObj.userData.dragType;
+        if (type === 'screen' && currentStep === 1) {
+          if (Math.hypot(draggedObj.position.x - cmToX(40), draggedObj.position.z) < 1.8) {
+            placed.screen = true;
+            draggedObj.position.set(cmToX(40), 0, 0);
+            draggedObj.scale.set(1, 1, 1);
+            playSnapSound(); showToast(I18N[lang].toastSnap);
+            setTimeout(() => { currentStep = 2; updateStepUI(); }, 400);
+          } else { draggedObj.position.copy(HOMES.screen); }
+        } else if (type === 'source' && currentStep === 2) {
+          if (Math.hypot(draggedObj.position.x - cmToX(0), draggedObj.position.z) < 1.8) {
+            placed.source = true;
+            draggedObj.position.set(cmToX(0), 0, 0);
+            playSnapSound(); showToast(I18N[lang].toastSnap);
+            setTimeout(() => { currentStep = 3; updateStepUI(); }, 400);
+          } else { draggedObj.position.copy(HOMES.source); }
+        } else if (type === 'disc' && currentStep === 3) {
+          if (draggedObj.position.x >= cmToX(8) && draggedObj.position.x <= cmToX(32) && Math.abs(draggedObj.position.z) < 1.4) {
+            placed.disc = true;
+            setDiscDistance(xToCm(draggedObj.position.x));
+            playSnapSound(); showToast(I18N[lang].toastSnap);
+            setTimeout(() => { currentStep = 4; updateStepUI(); }, 400);
+          } else { draggedObj.position.copy(HOMES.disc); }
+        }
+        draggedObj = null;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = 'grab';
+        updateStepUI();
+        return;
+      }
+
+      // Click on screen shadow to open floating measurement popup
+      if (currentStep === 4 && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) < 6) {
+        getNDC(e);
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObject(screenFace, false);
+        if (hits.length > 0) {
+          document.getElementById('measure-card').classList.remove('hidden');
+          updateMeasureCard();
+        }
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // 8. UI BUTTON LISTENERS
+    // -------------------------------------------------------------------------
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      if (currentStep > 1) { currentStep--; updateStepUI(); }
+    });
+    document.getElementById('btn-next').addEventListener('click', () => {
+      if (currentStep === 1) { placed.screen = true; screenGroup.position.set(cmToX(40), 0, 0); screenGroup.scale.set(1, 1, 1); }
+      else if (currentStep === 2) { placed.source = true; sourceGroup.position.set(cmToX(0), 0, 0); }
+      else if (currentStep === 3) { placed.disc = true; discGroup.position.set(cmToX(discDistCm), 0, 0); }
+      if (currentStep < 4) { currentStep++; updateStepUI(); }
+    });
+    document.getElementById('btn-auto').addEventListener('click', autoArrange);
+
+    document.getElementById('btn-source').addEventListener('click', (e) => {
+      sourceMode = sourceMode === 'point' ? 'broad' : 'point';
+      e.currentTarget.classList.toggle('btn-broad-active', sourceMode === 'broad');
+      document.getElementById('ui-src-btn').textContent = sourceMode === 'point' ? I18N[lang].srcPointBtn : I18N[lang].srcBroadBtn;
+      updateSimulation();
+    });
+
+    document.getElementById('dist-slider').addEventListener('input', (e) => setDiscDistance(parseInt(e.target.value, 10)));
+    document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => setDiscDistance(parseInt(b.dataset.dist, 10))));
+
+    document.getElementById('btn-grid').addEventListener('click', (e) => {
+      gridVisible = !gridVisible;
+      e.currentTarget.classList.toggle('btn-active', gridVisible);
+      document.getElementById('ui-grid-btn').textContent = gridVisible ? I18N[lang].gridOn : I18N[lang].gridOff;
+      redrawScreenTexture();
+    });
+
+    document.getElementById('btn-rays').addEventListener('click', (e) => {
+      raysVisible = !raysVisible;
+      e.currentTarget.classList.toggle('btn-active', raysVisible);
+      document.getElementById('ui-rays-btn').textContent = raysVisible ? I18N[lang].raysOn : I18N[lang].raysOff;
+      rebuildBoundaryRays();
+    });
+
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.cam;
+        document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('btn-active', b.dataset.cam === mode));
+        const p = CAM_PRESETS[mode];
+        camAnim = { pos: p.pos.clone(), target: p.target.clone() };
+      });
+    });
+
+    document.getElementById('btn-labels').addEventListener('click', (e) => {
+      labelsVisible = !labelsVisible;
+      document.getElementById('label-container').classList.toggle('labels-hidden', !labelsVisible);
+      e.currentTarget.classList.toggle('btn-active', labelsVisible);
+      document.getElementById('ui-lbl-btn').textContent = labelsVisible ? I18N[lang].labelsOn : I18N[lang].labelsOff;
+    });
+
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      lang = lang === 'en' ? 'kn' : 'en';
+      applyLanguage();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      currentStep = 1; sourceMode = 'point'; discDistCm = 15;
+      placed.screen = false; placed.source = false; placed.disc = false;
+      screenGroup.position.copy(HOMES.screen); screenGroup.scale.set(0.42, 0.42, 0.42);
+      sourceGroup.position.copy(HOMES.source);
+      discGroup.position.copy(HOMES.disc);
+      document.getElementById('btn-source').classList.remove('btn-broad-active');
+      document.getElementById('measure-card').classList.add('hidden');
+      updateStepUI();
+      showToast(I18N[lang].toastReset);
+    });
+
+    document.getElementById('mc-close').addEventListener('click', () => document.getElementById('measure-card').classList.add('hidden'));
+    document.getElementById('btn-info').addEventListener('click', () => document.getElementById('info-modal').classList.remove('hidden'));
+    document.getElementById('info-close').addEventListener('click', () => document.getElementById('info-modal').classList.add('hidden'));
+    document.getElementById('info-modal').addEventListener('click', (e) => { if (e.target.id === 'info-modal') document.getElementById('info-modal').classList.add('hidden'); });
+
+    // -------------------------------------------------------------------------
+    // 9. ANIMATION LOOP
+    // -------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (camAnim) {
+        camera.position.lerp(camAnim.pos, dt * 5);
+        controls.target.lerp(camAnim.target, dt * 5);
+        if (camera.position.distanceTo(camAnim.pos) < 0.05) camAnim = null;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      applyLanguage();
+      animate();
+    };
+  </script>
+</body>
+</html>
